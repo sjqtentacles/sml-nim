@@ -66,6 +66,52 @@ struct
       val () = check "n=6 losing" (Nim.boundedNimLosing 2 6)
       val () = check "n=1 winning" (not (Nim.boundedNimLosing 2 1))
       val () = check "n=4 winning" (not (Nim.boundedNimLosing 2 4))
+
+      val () = section "Wythoff against brute force"
+      (* lose[a,b] for all a, b < N, straight from the rules: a position is
+         losing when no move (one heap, or both equally) reaches a losing one *)
+      val sz = 120
+      val lose = Array2.array (sz, sz, false)
+      fun upto (n, f) = let fun go i = i <= n andalso (f i orelse go (i + 1)) in go 1 end
+      val () =
+        Array2.appi Array2.RowMajor
+          (fn (a, b, _) =>
+             Array2.update (lose, a, b,
+               not (upto (a, fn k => Array2.sub (lose, a - k, b))
+                    orelse upto (b, fn k => Array2.sub (lose, a, b - k))
+                    orelse upto (Int.min (a, b), fn k => Array2.sub (lose, a - k, b - k)))))
+          { base = lose, row = 0, col = 0, nrows = NONE, ncols = NONE }
+      val () = checkInt "disagreements for all a, b < 120"
+        (0, Array2.foldi Array2.RowMajor
+              (fn (a, b, l, n) => if Nim.isWythoffLosing (a, b) = l then n else n + 1)
+              0 { base = lose, row = 0, col = 0, nrows = NONE, ncols = NONE })
+
+      val () = section "Wythoff with large heaps"
+      (* index n = 6765: floor (6765 * phi) = 10945, n = 6766: 10947 *)
+      val () = check "(10945,17710) losing" (Nim.isWythoffLosing (10945, 17710))
+      val () = check "(17710,10945) losing" (Nim.isWythoffLosing (17710, 10945))
+      val () = check "(10946,17711) winning" (not (Nim.isWythoffLosing (10946, 17711)))
+      val () = check "(10947,17713) losing" (Nim.isWythoffLosing (10947, 17713))
+      val () = check "(0,2147) winning" (not (Nim.isWythoffLosing (0, 2147)))
+      val () = check "(0,2^31-1) winning" (not (Nim.isWythoffLosing (0, 2147483647)))
+      val () = check "negative heap is not a P-position"
+                 (not (Nim.isWythoffLosing (~5, ~5)))
+
+      val () = section "invalid input"
+      fun invalid name f =
+        check name ((ignore (f ()); false) handle Nim.Invalid _ => true | _ => false)
+      val () = invalid "nimValue [-1]" (fn () => Nim.nimValue [~1])
+      val () = invalid "nimValue [-1,-1]" (fn () => Nim.nimValue [~1, ~1])
+      val () = invalid "isLosing [3,-1]" (fn () => Nim.isLosing [3, ~1])
+      val () = invalid "winningMove [-1,3]" (fn () => Nim.winningMove [~1, 3])
+      val () = checkInt "largest 32-bit heap" (2147483646, Nim.nimValue [2147483647, 1])
+      val () = check "winning move on a large heap"
+                 (Nim.winningMove [1, 2147483647] = SOME (1, 1))
+      val () = invalid "subtraction amount 0" (fn () => Nim.subtractionGrundy [0, 1] 2)
+      val () = invalid "subtraction amount -1" (fn () => Nim.subtractionGrundy [~1] 1)
+      val () = invalid "negative coin count" (fn () => Nim.subtractionGrundy [1] ~1)
+      val () = invalid "very negative coin count" (fn () => Nim.subtractionGrundy [1] ~2)
+      val () = checkIntList "zero coins" ([0], Nim.subtractionGrundy [1] 0)
     in
       Harness.run ()
     end
