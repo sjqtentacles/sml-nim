@@ -2,9 +2,14 @@
 structure Nim :> NIM =
 struct
 
+  exception Invalid of string
+
+  fun xor (a, b) =
+    Int.fromLarge (IntInf.xorb (Int.toLarge a, Int.toLarge b))
+
   fun nimValue heaps =
-    Word.toInt (List.foldl (fn (h, acc) => Word.xorb (acc, Word.fromInt h))
-                           0w0 heaps)
+    if List.exists (fn h => h < 0) heaps then raise Invalid "negative heap"
+    else List.foldl xor 0 heaps
 
   fun isLosing heaps = nimValue heaps = 0
 
@@ -17,8 +22,7 @@ struct
         let
           fun try [] _ = NONE
             | try (h::hs) idx =
-                let val newH = Word.toInt (Word.xorb (Word.fromInt h,
-                                                      Word.fromInt xorSum))
+                let val newH = xor (h, xorSum)
                 in  if newH < h then SOME (idx, newH)
                     else try hs (idx + 1)
                 end
@@ -41,6 +45,9 @@ struct
 
   fun subtractionGrundy sset n =
     let
+      val () = if n < 0 then raise Invalid "negative number of coins" else ()
+      val () = if List.exists (fn s => s < 1) sset
+               then raise Invalid "subtraction amount below 1" else ()
       val g = Array.array (n + 1, 0)
       fun compute i =
         let val reachable = List.mapPartial (fn s =>
@@ -49,52 +56,22 @@ struct
       val () = List.app compute (List.tabulate (n + 1, fn i => i))
     in Array.foldr (fn (v, acc) => v :: acc) [] g end
 
-  (* Wythoff P-positions: (floor(n*phi), floor(n*phi^2)) for n=0,1,2,...
-     phi = (1+sqrt(5))/2 ≈ 1.6180339887
-     We use integer arithmetic: phi ~ 1618/1000 *)
-  (* Better: iterate to build the set up to max(a,b) *)
+  (* The P-positions are (floor (n*phi), floor (n*phi) + n), n = 0, 1, 2, ...,
+     phi = (1 + sqrt 5) / 2, in either order. With a <= b and n = b - a, the
+     test a = floor (n*phi) is a <= n*phi < a + 1, that is
+     x <= n * sqrt 5 < x + 2 for x = 2a - n; squaring keeps it in integers. *)
   fun isWythoffLosing (a, b) =
     let
-      val mx = if a > b then a else b
-      (* Build P-positions up to mx *)
-      val seen = Array.array (mx + 2, false)
-      val ps = ref []
-      fun gen () =
-        let
-          (* find smallest non-P-marked natural number *)
-          fun firstFree n =
-            if n > mx + 1 then n
-            else if Array.sub (seen, n) then firstFree (n + 1)
-            else n
-          fun loop an =
-            if an > mx then ()
-            else
-              let val bn = firstFree (an + 1)  (* wait: Wythoff: a_n = mex({a_k,b_k}_{k<n}) *)
-              (* Actually simpler: a_n = smallest not yet used, b_n = a_n + n *)
-              in
-                if an <= mx then Array.update (seen, an, true) else () ;
-                if bn <= mx + 1 then Array.update (seen, bn, true) else () ;
-                ps := (an, bn) :: !ps ;
-                loop (an + 1)
-              end
-        in loop 0 end
-      (* Use the closed form instead:
-         a_n = floor(n * phi), b_n = floor(n * phi^2) = a_n + n *)
-      (* Compute with integer approximation: phi*1000000=1618033 *)
-      val phi1M = 1618034   (* slightly over to avoid rounding issues *)
-      fun wythoffA n = n * phi1M div 1000000
-      fun check () =
-        let
-          fun go n =
-            let val an = wythoffA n
-                val bn = an + n
-            in  if an > mx andalso bn > mx then false
-                else if (a = an andalso b = bn) orelse (a = bn andalso b = an)
-                then true
-                else go (n + 1)
-            end
-        in go 0 end
-    in check () end
+      val (lo, hi) = if a <= b then (a, b) else (b, a)
+    in
+      lo >= 0 andalso
+      let
+        val a = Int.toLarge lo
+        val n = Int.toLarge hi - a
+        val x = 2 * a - n
+        val r = 5 * n * n
+      in x >= 0 andalso x * x <= r andalso r < (x + 2) * (x + 2) end
+    end
 
   fun boundedNimLosing k n = n mod (k + 1) = 0
 

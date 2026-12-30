@@ -1,6 +1,11 @@
 (* nim.sig — Nim and Sprague-Grundy impartial game theory *)
 signature NIM =
 sig
+  (* Raised for arguments that are not a position or a game: a negative heap
+     (nimValue, isLosing, winningMove), or a negative coin count or an amount
+     below 1 (subtractionGrundy). *)
+  exception Invalid of string
+
   (* ---- Nim ---- *)
   (* nimValue: XOR-sum of all heap sizes; 0 = previous player won (P-position) *)
   val nimValue    : int list -> int
@@ -23,12 +28,14 @@ sig
   val mex         : int list -> int
 
   (* ---- Subtraction games ---- *)
-  (* A subtraction game with subtraction set S: from n coins, remove any s in S.
+  (* A subtraction game with subtraction set S (every s >= 1): from n coins,
+     remove any s in S.
      Returns the Grundy sequence g(0), g(1), ..., g(n). *)
   val subtractionGrundy : int list -> int -> int list
 
   (* ---- Wythoff's game ---- *)
-  (* isWythoffLosing (a, b): true if (a, b) is a P-position in Wythoff's game *)
+  (* isWythoffLosing (a, b): true if (a, b) is a P-position in Wythoff's game;
+     false if either heap is negative *)
   val isWythoffLosing : int * int -> bool
 
   (* ---- Nim with k-bounded moves (Bounded Nim) ---- *)

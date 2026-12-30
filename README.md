@@ -29,6 +29,8 @@ Winning move: reduce heap 1 to 1
 ## API
 
 ```sml
+exception Invalid of string   (* negative heap, or a subtraction amount < 1 *)
+
 val nimValue          : int list -> int             (* XOR of all heaps *)
 val isLosing          : int list -> bool
 val winningMove       : int list -> (int * int) option  (* (heap, newSize) *)
@@ -48,7 +50,7 @@ make test && make test-poly && make example
 
 ## Tests
 
-**34 deterministic checks**: Nim XOR values including [1,2,3]=0 and [4,5,6,7]=0, winning-move extraction, mex, Grundy values for single-heap Nim, subtraction game {1,2} sequence 0,1,2,0,1,2,..., Wythoff P-positions, bounded Nim k=2.
+**53 deterministic checks**: Nim XOR values including [1,2,3]=0 and [4,5,6,7]=0, winning-move extraction, mex, Grundy values for single-heap Nim, subtraction game {1,2} sequence 0,1,2,0,1,2,..., Wythoff P-positions (against brute force and with large heaps), rejected input, bounded Nim k=2.
 
 ## License
 
